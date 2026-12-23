@@ -1,5 +1,5 @@
 # =====================================================================
-# LiteLLM Proxy — qwen.ia.ime.usp.br
+# LiteLLM Proxy — llm.ia.ime.usp.br
 #
 # - Várias entradas com o MESMO model_name formam um pool com load
 #   balance transparente (o usuário não percebe qual backend atendeu).

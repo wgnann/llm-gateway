@@ -1,12 +1,12 @@
-# Config dinâmica do file provider para qwen.ia.ime.usp.br
-# Deploy: copiar para /etc/traefik/dynamic/qwen.yml na máquina que roda
+# Config dinâmica do file provider para llm.ia.ime.usp.br
+# Deploy: copiar para /etc/traefik/dynamic/llm.yml na máquina que roda
 # o Traefik (o provider está com watch: true — não precisa reiniciar).
 # Convenções conforme wgnann/traefik-deploy (examples/simple_proxy.yml).
 
 http:
   routers:
-    qwen:
-      rule: "Host(`qwen.ia.ime.usp.br`)"
+    llm:
+      rule: "Host(`llm.ia.ime.usp.br`)"
       entryPoints:
         - websecure
       service: litellm

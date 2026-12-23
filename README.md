@@ -1,13 +1,13 @@
-# qwen-gateway
+# llm-gateway
 
-Endpoint único (`qwen.ia.ime.usp.br`) para o serviço de inferência, com
+Endpoint único (`llm.ia.ime.usp.br`) para o serviço de inferência, com
 load balance transparente e escolha de "nível" de modelo pelo usuário.
 
 ```
 Usuários (API OpenAI-compatible)
         │
         ▼
-qwen.ia.ime.usp.br     (DNS → máquina da borda; TLS via Let's Encrypt)
+llm.ia.ime.usp.br     (DNS → máquina da borda; TLS via Let's Encrypt)
         │
    Traefik :443        (borda; playbook wgnann/traefik-deploy, sem Docker)
         │  HTTP interno — firewall libera :4000 só para a borda
@@ -72,7 +72,7 @@ Máquinas nomeadas pela GPU principal:
 |------------------------|----------------------------------------------------|
 | `config.yaml`          | Backends, pools por modelo, políticas de roteamento |
 | `docker-compose.yml`   | LiteLLM Proxy + Postgres                           |
-| `traefik/qwen.yml`     | Config dinâmica da borda → copiar para `/etc/traefik/dynamic/` |
+| `traefik/llm.yml`     | Config dinâmica da borda → copiar para `/etc/traefik/dynamic/` |
 | `.env.example`         | Segredos + IP de bind → copiar para `.env` (não versionar o `.env`) |
 
 ## Setup
@@ -106,14 +106,14 @@ dinâmica:
 
 ```bash
 # o file provider está com watch: true — não precisa reiniciar o Traefik
-sudo cp traefik/qwen.yml /etc/traefik/dynamic/qwen.yml
+sudo cp traefik/llm.yml /etc/traefik/dynamic/llm.yml
 ```
 
 ## DNS
 
-Criar registro `qwen` na zona `ime.usp.br`:
+Criar registro `llm` na zona `ime.usp.br`:
 
-- **A** `qwen.ia.ime.usp.br` → IP da **máquina da borda** (a que roda o
+- **A** `llm.ia.ime.usp.br` → IP da **máquina da borda** (a que roda o
   Traefik), público ou interno conforme o alcance desejado.
 
 O Traefik emite/renova o Let's Encrypt sozinho via HTTP challenge — exige
@@ -130,7 +130,7 @@ de acesso só interno:
 - certificado próprio (CA institucional) entregue pelo file provider
   (`tls.certificates`).
 
-O registro DNS `qwen` pode apontar para o IP interno (DNS interno da
+O registro DNS `llm` pode apontar para o IP interno (DNS interno da
 instituição) ou os usuários acessam via `ssh -L` para a borda. Quando a
 borda for publicada, o fluxo padrão do playbook resolve o TLS sozinho.
 
@@ -153,7 +153,7 @@ endpoint único.
 
 ```bash
 # Nível padrão (pool Qwen4 35B A3B) — a key virtual é obtida com o admin
-curl https://qwen.ia.ime.usp.br/v1/chat/completions \
+curl https://llm.ia.ime.usp.br/v1/chat/completions \
   -H "Authorization: Bearer sk-SUA-KEY-VIRTUAL" \
   -H "Content-Type: application/json" \
   -d '{
@@ -167,7 +167,7 @@ curl https://qwen.ia.ime.usp.br/v1/chat/completions \
 ```
 
 Funciona com qualquer cliente OpenAI-compatible (openai-python, LangChain,
-codex, etc.): `base_url` = `https://qwen.ia.ime.usp.br/v1` e a key virtual
+codex, etc.): `base_url` = `https://llm.ia.ime.usp.br/v1` e a key virtual
 como `api_key`. Streaming (SSE) funciona normalmente.
 
 ## Autenticação e administração (keys por usuário)
@@ -183,7 +183,7 @@ Existem dois tipos de credencial:
 
 ### Admin UI
 
-Acesse o endereço do gateway (ex.: `https://qwen.ia.ime.usp.br`) num
+Acesse o endereço do gateway (ex.: `https://llm.ia.ime.usp.br`) num
 navegador e faça login com a master key. Nele você:
 
 - cria **usuários** e **times** (ex.: um time por grupo de pesquisa);
@@ -196,7 +196,7 @@ navegador e faça login com a master key. Nele você:
 ### Criar key pela API (sem UI)
 
 ```bash
-curl -X POST https://qwen.ia.ime.usp.br/key/generate \
+curl -X POST https://llm.ia.ime.usp.br/key/generate \
   -H "Authorization: Bearer $LITELLM_MASTER_KEY" \
   -H "Content-Type: application/json" \
   -d '{
