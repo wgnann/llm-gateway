@@ -1,0 +1,46 @@
+services:
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    container_name: litellm
+    restart: unless-stopped
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    volumes:
+      - ./config.yaml:/app/config.yaml:ro
+    ports:
+      # Topologia (b): o Traefik roda na borda (outra máquina) e alcança o
+      # LiteLLM pela rede. Publique no IP interno desta VM (defina
+      # GATEWAY_BIND_IP no .env). NUNCA publique em 0.0.0.0 sem firewall:
+      # no host, libere :4000 apenas para o IP da borda
+      # (ufw allow from <IP_TRAEFIK> to any port 4000 proto tcp).
+      - "${GATEWAY_BIND_IP}:4000:4000"
+    environment:
+      DATABASE_URL: postgresql://litellm:${POSTGRES_PASSWORD}@postgres:5432/litellm
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  postgres:
+    image: postgres:16
+    container_name: litellm_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: litellm
+      POSTGRES_USER: litellm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - litellm_db_data:/var/lib/postgresql/data
+    # Sem porta publicada: só a rede interna do compose enxerga o banco.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U litellm -d litellm"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  litellm_db_data:

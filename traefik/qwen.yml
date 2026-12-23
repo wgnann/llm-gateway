@@ -1,0 +1,40 @@
+# Config dinâmica do file provider para qwen.ia.ime.usp.br
+# Deploy: copiar para /etc/traefik/dynamic/qwen.yml na máquina que roda
+# o Traefik (o provider está com watch: true — não precisa reiniciar).
+# Convenções conforme wgnann/traefik-deploy (examples/simple_proxy.yml).
+
+http:
+  routers:
+    qwen:
+      rule: "Host(`qwen.ia.ime.usp.br`)"
+      entryPoints:
+        - websecure
+      service: litellm
+      tls:
+        certResolver: letsencrypt
+
+  services:
+    litellm:
+      loadBalancer:
+        servers:
+          # Topologia (b): o Traefik roda na borda (outra máquina) e alcança
+          # o LiteLLM pelo IP interno da VM do gateway (GATEWAY_BIND_IP no
+          # .env do gateway). Ajuste conforme o IP real.
+          - url: "http://<IP_VM_GATEWAY>:4000"
+          # Se um dia o Traefik passar a rodar na MESMA VM do gateway:
+          # - url: "http://127.0.0.1:4000"
+        serversTransport: llm
+        # Opcional — checagem ativa do gateway (útil se um dia houver mais
+        # de uma réplica do LiteLLM):
+        # healthCheck:
+        #   path: /health/liveliness
+        #   interval: 30s
+
+  serversTransports:
+    # Tráfego de LLM: mais conexões keep-alive para o LiteLLM (o default do
+    # Traefik é só 2 por host). Os demais timeouts já são 0 (sem timeout)
+    # por default no Traefik v3 — o que é o comportamento desejado para
+    # gerações longas sem streaming e para SSE (Traefik faz flush do
+    # streaming automaticamente; não há buffering a desligar).
+    llm:
+      maxIdleConnsPerHost: 64

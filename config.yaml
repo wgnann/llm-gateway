@@ -1,0 +1,88 @@
+# =====================================================================
+# LiteLLM Proxy — qwen.ia.ime.usp.br
+#
+# - Várias entradas com o MESMO model_name formam um pool com load
+#   balance transparente (o usuário não percebe qual backend atendeu).
+# - model_name diferentes = "níveis" de modelo: o usuário escolhe
+#   passando "model" na requisição (ou consulta /v1/models).
+#
+# Ajuste os placeholders <...> e o campo `model:` de cada entrada para
+# o nome que o backend espera (confira com: curl http://BACKEND:PORTA/v1/models).
+# Para aplicar mudanças: docker compose restart litellm
+# =====================================================================
+
+model_list:
+  # ------------------------------------------------------------------
+  # Pool padrão: Qwen4 35B A3B  →  "model": "qwen4-35b"
+  # Máquinas nomeadas pela GPU (README → "Mapa da frota"). Os api_base
+  # são IPs das VMs PVE (ou da 5090, enquanto ela for bare metal).
+  # `weight` = capacidade relativa do nó (3 > 2 > 1).
+  # ------------------------------------------------------------------
+  - model_name: qwen4-35b
+    litellm_params:
+      model: openai/Qwen4-35B-A3B          # ajuste ao nome que o backend anuncia (/v1/models)
+      api_base: http://<IP_5090>:8080/v1   # máquina 5090 — llama.cpp, dedicada
+      api_key: x
+      weight: 3
+
+  - model_name: qwen4-35b
+    litellm_params:
+      model: openai/Qwen4-35B-A3B
+      api_base: http://<IP_VM_LLM_A6000>:8080/v1  # máquina A6000 — VM do LLM (Strata)
+      api_key: x
+      weight: 2
+
+  - model_name: qwen4-35b
+    litellm_params:
+      model: openai/Qwen4-35B-A3B
+      api_base: http://<IP_VM_LLM_V100>:8080/v1   # máquina V100 — VM do LLM (Strata)
+      api_key: x
+      weight: 1
+
+  # ------------------------------------------------------------------
+  # Futuro: DeepSeek 4.1 Flash 1412 na máquina L40S (que virará PVE).
+  # Motor a decidir pelo formato do modelo (README → "Decisões"):
+  # só GGUF → llama.cpp; safetensors/HF → vLLM. Descomente quando pronto.
+  # →  "model": "deepseek-flash"
+  # ------------------------------------------------------------------
+  # - model_name: deepseek-flash
+  #   litellm_params:
+  #     model: openai/DeepSeek-4.1-Flash-1412
+  #     api_base: http://<IP_VM_DEEPSEEK_L40S>:8080/v1
+  #     api_key: x
+
+  # ------------------------------------------------------------------
+  # Futuro: variantes mais parrudas (L40S após upgrade para MI350P —
+  # backlog; antes disso, confirmar suporte ROCm à MI350 no stack).
+  # →  "model": "qwen4-max" (exemplo)
+  # ------------------------------------------------------------------
+  # - model_name: qwen4-max
+  #   litellm_params:
+  #     model: openai/<MODELO_GRANDE>
+  #     api_base: http://<IP_VM_L40S_PARRUDA>:8080/v1
+  #     api_key: x
+
+router_settings:
+  # Weighted Pick (simple-shuffle com pesos): distribui conforme o `weight`
+  # declarado em cada deployment (3/2/1 = capacidade relativa dos nós).
+  # Alternativas a avaliar com benchmark: `least-busy` (adapta à carga real,
+  # mas tem bug conhecido de tie-break que concentra tráfego no primeiro
+  # deployment em pools pequenos — BerriAI/litellm#53513) e `latency-based`
+  # (roteia pelo deployment mais rápido no histórico).
+  routing_strategy: simple-shuffle
+  cooldown_time: 30        # backend que falha sai do pool por 30s
+  allowed_fails: 3         # quantas falhas antes do cooldown
+  timeout: 600             # segundos por request (contextos longos)
+
+litellm_settings:
+  drop_params: true        # tolera params que algum backend não conhece
+  num_retries: 2
+
+general_settings:
+  # Autenticação OBRIGATÓRIA: toda request precisa de uma key virtual
+  # (criada no Admin UI ou via API) — ou da própria master key.
+  # Os segredos vêm do ambiente (.env); nunca gravá-los neste arquivo.
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Banco (container postgres do compose): keys, usuários, times,
+  # limites e histórico de uso. As migrações rodam sozinhas no boot.
+  database_url: os.environ/DATABASE_URL
